@@ -40,7 +40,7 @@ spec:
       enableServiceLinks: false
       containers:
         - name: litellm-gateway
-          image: ghcr.io/berriai/litellm:main-stable
+          image: ghcr.io/berriai/litellm:v1.105.3
           imagePullPolicy: IfNotPresent
           args:
             - "--config"

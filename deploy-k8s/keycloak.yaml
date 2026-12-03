@@ -11,6 +11,7 @@ spec:
     metadata:
       annotations:
         consul.hashicorp.com/connect-inject: "true"
+        consul.hashicorp.com/connect-service-port: "8080"
         consul.hashicorp.com/enable-metrics-merging: 'false'
       labels:
         app: keycloak

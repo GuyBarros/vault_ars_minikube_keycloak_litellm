@@ -253,6 +253,21 @@ def test_guardrail_hook_returns_extra_headers():
     assert result["extra_headers"]["Authorization"] == "Bearer obo-jwt"
 
 
+def test_guardrail_hook_skips_tools_list_catalog_scan():
+    pep = _pep(opa_result={"allow": False, "reason": "catalog"})
+    hook = McpPepGuardrail(pep=pep)
+    data = {"mcp_tool_name": "list_all_users"}
+    result = asyncio.run(
+        hook.async_pre_call_hook(
+            user_api_key_dict=None,
+            cache=None,
+            data=data,
+            call_type="list_mcp_tools",
+        )
+    )
+    assert result is data
+
+
 def test_guardrail_hook_raises_on_deny():
     pep = _pep(opa_result={"allow": False, "reason": "catalog"})
     hook = McpPepGuardrail(pep=pep)

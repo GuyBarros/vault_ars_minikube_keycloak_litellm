@@ -21,6 +21,9 @@ server:
     # The chart also creates vault-internal/-active/-standby/-ui Services that
     # select this same pod; register only "vault" (must match the ServiceAccount).
     consul.hashicorp.com/kubernetes-service: "vault"
+    # consul-k8s 2.x rejects multi-port pods unless one port is named; register
+    # the API port (8200), not the raft cluster port (8201).
+    consul.hashicorp.com/connect-service-port: "8200"
     # The chart's readiness probe is HTTPS. Permissive mTLS lets kubelet reach
     # 8200 directly, so keep probes off Consul's rewritten-probe path.
     consul.hashicorp.com/transparent-proxy-overwrite-probes: "false"

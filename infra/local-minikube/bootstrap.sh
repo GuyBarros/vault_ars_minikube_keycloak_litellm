@@ -21,7 +21,7 @@ DATACENTER="dc1"
 K8S_VERSION="v1.30.0"
 MINIKUBE_CPUS="4"
 MINIKUBE_MEMORY="8g"
-CONSUL_CHART_VERSION="1.9.5"
+CONSUL_CHART_VERSION="2.1.0"
 VAULT_CHART_VERSION="0.28.1"
 CONSUL_NODE_PORT="31501"
 VAULT_NODE_PORT="31200"
@@ -189,15 +189,21 @@ KC -n "$VAULT_NAMESPACE" create secret generic vault-server-tls \
   --dry-run=client -o yaml | KC apply -f -
 KC -n "$VAULT_NAMESPACE" create secret generic vault-ent-license \
   --from-file=license="$VAULT_LICENSE" --dry-run=client -o yaml | KC apply -f -
-# Re-running this once vault-0 is up can fail with a field-manager conflict on
-# the injector's MutatingWebhookConfiguration caBundle (vault-k8s rewrites that
-# field itself at runtime as it rotates its cert) - harmless, the running
-# cluster is unaffected; just don't re-run once Vault is already installed.
+# vault-k8s rewrites the injector MutatingWebhookConfiguration's caBundle at
+# runtime, so on re-runs Helm 4's server-side apply hits a field-manager
+# conflict. --force-conflicts takes the field back (resetting it to the chart's
+# empty value); recreating the injector pod makes it re-patch its CA
+# immediately. Delete the pod rather than `rollout restart`: the chart's
+# required pod anti-affinity means a surge pod can never schedule on a
+# single-node minikube, so a rolling restart deadlocks.
 HELM upgrade --install vault hashicorp/vault \
   --namespace "$VAULT_NAMESPACE" \
   --version "$VAULT_CHART_VERSION" \
   --values "$GEN_DIR/vault-values.yaml" \
+  --force-conflicts \
   --timeout 15m
+KC -n "$VAULT_NAMESPACE" delete pod -l app.kubernetes.io/name=vault-agent-injector --wait=true
+KC -n "$VAULT_NAMESPACE" rollout status deployment vault-agent-injector --timeout=300s
 
 echo "waiting for vault-0..."
 until KC -n "$VAULT_NAMESPACE" get pod vault-0 >/dev/null 2>&1; do sleep 5; done
@@ -220,9 +226,18 @@ done
 [ -n "$vault_status" ] || { echo "vault never responded to 'vault status'" >&2; exit 1; }
 
 if echo "$vault_status" | jq -e '.initialized == false' >/dev/null; then
-  KC -n "$VAULT_NAMESPACE" exec -c vault vault-0 -- sh -c 'VAULT_SKIP_VERIFY=true vault operator init -n 1 -t 1 -format=json' > "$GEN_DIR/vault_init.json"
+  # Write to a temp file and only keep it if it holds the keys, so a dropped
+  # exec stream can't leave an empty vault_init.json behind.
+  KC -n "$VAULT_NAMESPACE" exec -c vault vault-0 -- sh -c 'VAULT_SKIP_VERIFY=true vault operator init -n 1 -t 1 -format=json' > "$GEN_DIR/vault_init.json.tmp"
+  mv "$GEN_DIR/vault_init.json.tmp" "$GEN_DIR/vault_init.json"
 fi
-unseal_key=$(jq -r '.unseal_keys_b64[0]' "$GEN_DIR/vault_init.json")
+unseal_key=$(jq -er '.unseal_keys_b64[0]' "$GEN_DIR/vault_init.json" 2>/dev/null) || {
+  echo "Vault is initialized but $GEN_DIR/vault_init.json has no unseal key - the keys are lost." >&2
+  echo "Reset Vault's storage, then re-run:" >&2
+  echo "  kubectl --context $PROFILE -n $VAULT_NAMESPACE scale statefulset vault --replicas=0" >&2
+  echo "  kubectl --context $PROFILE -n $VAULT_NAMESPACE delete pvc data-vault-0" >&2
+  exit 1
+}
 KC -n "$VAULT_NAMESPACE" exec -c vault vault-0 -- sh -c "VAULT_SKIP_VERIFY=true vault operator unseal $unseal_key" >/dev/null
 jq -r '.root_token' "$GEN_DIR/vault_init.json" > "$GEN_DIR/vault_token"
 

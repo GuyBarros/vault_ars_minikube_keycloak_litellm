@@ -10,6 +10,9 @@ __pycache__/
 # Local minikube runtime material (tokens, TLS, Helm values)
 infra/local-minikube/generated/
 
+# Rendered Keycloak realm (contains generated client secrets)
+hashistack/generated/
+
 # macOS
 .DS_Store
 
