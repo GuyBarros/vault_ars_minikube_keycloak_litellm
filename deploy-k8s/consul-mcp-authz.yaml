@@ -28,6 +28,7 @@ spec:
         app: consul-mcp-authz
       annotations:
         consul.hashicorp.com/connect-inject: "true"
+        consul.hashicorp.com/connect-service-port: "8080"
         consul.hashicorp.com/enable-metrics-merging: "false"
         # The Envoy sidecar terminates mesh traffic on 8080 (API); the UI
         # port 8502 is intentionally NOT in transparent-proxy scope —

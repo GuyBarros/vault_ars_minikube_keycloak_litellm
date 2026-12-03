@@ -48,6 +48,7 @@ spec:
         app: opa-mcp-authz
       annotations:
         consul.hashicorp.com/connect-inject: "true"
+        consul.hashicorp.com/connect-service-port: "9191"
         consul.hashicorp.com/enable-metrics-merging: "false"
 
         # ---- Vault Agent sidecar: pulls the rule catalog from Vault KV v2 ----

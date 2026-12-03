@@ -107,6 +107,8 @@ make up   # bootstrap → configure → keycloak → images → deploy → verif
 
 See [`infra/local-minikube/README.md`](./infra/local-minikube/README.md) for prerequisites, individual stages (`make bootstrap`, `make configure`, `make keycloak`, `make images`, `make deploy`), and troubleshooting. For manually applying or debugging individual manifests, see [`deploy-k8s/README.md`](./deploy-k8s/README.md).
 
+To run the same workloads on an existing Consul, Nomad, and Vault cluster, use [`hashistack/README.md`](./hashistack/README.md).
+
 The documented deployment flow covers:
 
 1. Consul base configuration

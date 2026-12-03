@@ -578,6 +578,11 @@ class McpPepGuardrail(CustomGuardrail):
         call_type: Any,
     ) -> Optional[dict]:
         payload = data or {}
+        # LiteLLM's tools/list catalog scan runs pre_call hooks per tool and
+        # hides any tool that raises. There is no OBO token at list time, so
+        # authorize only real tools/call; listing is not an invocation.
+        if getattr(call_type, "value", call_type) == "list_mcp_tools":
+            return payload
         tool_name = payload.get("mcp_tool_name") or payload.get("name")
         if not tool_name:
             return payload
