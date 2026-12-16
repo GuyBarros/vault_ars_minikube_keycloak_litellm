@@ -1,0 +1,4 @@
+# Podman's DNS forwarder returns SERVFAIL for AAAA lookups, which breaks uv
+# (a musl binary) during image builds. Query these resolvers directly instead.
+[dns]
+  nameservers = ["1.1.1.3", "1.0.0.3"]

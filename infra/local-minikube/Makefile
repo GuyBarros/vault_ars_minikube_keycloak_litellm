@@ -42,6 +42,7 @@ configure:
 # after configure.sh (needs the shared postgres-0 StatefulSet).
 keycloak:
 	./keycloak.sh
+	./vault-oidc.sh
 
 # Builds arm64 images from source for the 3 services Docker Hub only
 # publishes amd64 builds for, plus token-exchange (its Docker Hub image is
@@ -49,7 +50,13 @@ keycloak:
 # development and routinely drifts ahead of it - see the "keycloak wip"
 # groups-claim rename in token-exchange/keycloak/authorization.py), and
 # loads them into the node. See README.md.
+# Build with a dedicated builder that bypasses Podman's DNS forwarder (see
+# buildkitd.toml). Created once, then reused.
+images: export BUILDX_BUILDER := agentguard-dns
 images:
+	docker buildx inspect $$BUILDX_BUILDER >/dev/null 2>&1 || \
+		docker buildx create --name $$BUILDX_BUILDER --driver docker-container \
+		   --buildkitd-config buildkitd.toml
 	[ -f $(REPO_ROOT)/user-mcp/users_repository.json ] || \
 		cp $(REPO_ROOT)/infra/local-minikube/templates/users_seed.json \
 		   $(REPO_ROOT)/user-mcp/users_repository.json
@@ -176,7 +183,8 @@ deploy:
 	    TCP-LISTEN:80,fork,reuseaddr TCP:$$(minikube -p $(PROFILE) ip):30083 >/dev/null \
 	    || echo "could not bind host :4000; LiteLLM UI at $$(minikube -p $(PROFILE) ip):30083"; \
 	fi
-	$(KC) rollout status deployment/litellm-gateway --timeout=180s
+	# First deploy on a fresh node pulls the litellm image, which can take ~10 min.
+	$(KC) rollout status deployment/litellm-gateway --timeout=900s
 	$(KC) rollout status deployment/ai-agent --timeout=180s
 	$(KC) rollout status deployment/web --timeout=180s
 	$(KC) rollout status deployment/user-mcp --timeout=180s

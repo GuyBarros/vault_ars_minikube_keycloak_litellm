@@ -36,6 +36,7 @@ printf '%-36s %s\n' "litellm fallback login" "http://localhost:4000/fallback/log
 show litellm_master_key "litellm master key"
 show litellm_db_password "litellm db (user litellm_user)"
 echo
+printf '%-36s %s\n' "vault UI" "https://localhost:8200 (method OIDC = Keycloak SSO, or root token)"
 show vault_token "vault root token"
 if [ -f "$GEN_DIR/vault_init.json" ]; then
   printf '%-36s %s\n' "vault unseal key" "$(jq -r '.unseal_keys_b64[0]' "$GEN_DIR/vault_init.json")"

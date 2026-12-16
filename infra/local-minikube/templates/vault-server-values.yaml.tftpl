@@ -27,6 +27,9 @@ server:
     # The chart's readiness probe is HTTPS. Permissive mTLS lets kubelet reach
     # 8200 directly, so keep probes off Consul's rewritten-probe path.
     consul.hashicorp.com/transparent-proxy-overwrite-probes: "false"
+    # Vault's OIDC auth method must reach Keycloak at exactly its issuer URL
+    # (http://localhost:8081), so bind that address to keycloak over the mesh.
+    consul.hashicorp.com/connect-service-upstreams: "keycloak.default:8081"
   extraEnvironmentVars:
     # VAULT_ADDR is not listed here: global.tlsDisable=false already makes the
     # chart set it to this same value, and a newer Helm/kubectl (server-side
