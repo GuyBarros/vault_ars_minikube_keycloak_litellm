@@ -166,3 +166,7 @@ spec:
     - name: web
       action: allow
       namespace: default
+    # Vault's OIDC auth method (SSO login): discovery, JWKS, code->token.
+    - name: vault
+      action: allow
+      namespace: vault

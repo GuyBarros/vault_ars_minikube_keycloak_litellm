@@ -88,6 +88,12 @@ fi
 # all pod-to-pod traffic, including DNS. Re-run on every bootstrap: node
 # restarts bring it back.
 minikube -p "$PROFILE" ssh -- sudo iptables -P FORWARD ACCEPT
+# The node inherits the host's DNS search domains (e.g. a corporate one) and
+# kubelet copies them into every pod. With ndots:5, in-cluster names are tried
+# against those domains first, and if the upstream resolver hangs on them the
+# lookup times out. Drop them before any pod is created. Written via tee because
+# /etc/resolv.conf is a mount, so `sed -i` can't replace it.
+minikube -p "$PROFILE" ssh -- 'conf=$(grep -v "^search" /etc/resolv.conf); echo "$conf" | sudo tee /etc/resolv.conf >/dev/null'
 
 echo "=== 2. Vault self-signed TLS ==="
 if [ ! -f "$GEN_DIR/vault-fullchain.crt" ]; then
