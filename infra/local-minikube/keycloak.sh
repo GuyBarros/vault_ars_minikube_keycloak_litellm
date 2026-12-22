@@ -46,6 +46,16 @@ USER_MCP_CLIENT_SECRET=$(gen_secret "$GEN_DIR/keycloak_client_secret_user_mcp")
 LITELLM_CLIENT_SECRET=$(gen_secret "$GEN_DIR/keycloak_client_secret_litellm")
 LITELLM_DB_PASSWORD=$(gen_secret "$GEN_DIR/litellm_db_password")
 gen_secret "$GEN_DIR/litellm_sso_state" >/dev/null
+# TOTP seeds are base32. Generated, not committed: a published seed would let
+# anyone who knows a demo password complete the step-up too.
+gen_otp_secret() {
+  local file="$GEN_DIR/otp_secret_$1"
+  [ -f "$file" ] || python3 -c 'import base64, os; print(base64.b32encode(os.urandom(20)).decode())' > "$file"
+  cat "$file"
+}
+OTP_SECRET_USER=$(gen_otp_secret user)
+OTP_SECRET_WRITER=$(gen_otp_secret writer)
+OTP_SECRET_ADMIN=$(gen_otp_secret admin)
 
 # Upserts KEY=value into a .env file, preserving every other line. Creates
 # the file if missing. Used to keep deploy-k8s/*.env's Keycloak client
@@ -107,6 +117,9 @@ sed -e "s/__WEB_CLIENT_SECRET__/${WEB_CLIENT_SECRET}/" \
     -e "s/__TOKEN_EXCHANGE_CLIENT_SECRET__/${TOKEN_EXCHANGE_CLIENT_SECRET}/" \
     -e "s/__USER_MCP_CLIENT_SECRET__/${USER_MCP_CLIENT_SECRET}/" \
     -e "s/__LITELLM_CLIENT_SECRET__/${LITELLM_CLIENT_SECRET}/" \
+    -e "s/__OTP_SECRET_USER__/${OTP_SECRET_USER}/" \
+    -e "s/__OTP_SECRET_WRITER__/${OTP_SECRET_WRITER}/" \
+    -e "s/__OTP_SECRET_ADMIN__/${OTP_SECRET_ADMIN}/" \
   < "$SCRIPT_DIR/templates/keycloak-realm.json" \
   > "$GEN_DIR/keycloak-realm.json"
 
@@ -154,7 +167,7 @@ for i in $(seq 1 30); do
   curl -s -o /dev/null http://localhost:18091/realms/demo/.well-known/openid-configuration && break; sleep 1
 done
 python3 "$SCRIPT_DIR/keycloak_loa.py" --url http://localhost:18091 \
-  --admin-password-file "$GEN_DIR/keycloak_admin_password"
+  --admin-password-file "$GEN_DIR/keycloak_admin_password" --realm-file "$GEN_DIR/keycloak-realm.json"
 kill "$KC_LOA_PF_PID" 2>/dev/null || true
 
 # ---- 6. Vault: jwt-keycloak auth (step-up validation) + OAuth Resource

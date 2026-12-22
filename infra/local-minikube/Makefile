@@ -4,6 +4,7 @@
 #   make up        - full build: cluster -> control plane -> Keycloak -> images -> apps
 #   make down      - destroy the minikube node (wipes everything)
 #   make status    - pod status + direct-access check
+#   make test      - end-to-end access-control scenarios (needs a finished `make up`)
 #   make redeploy  - re-apply k8s manifests + local images (after an app-source
 #                    or deploy-k8s/*.yaml change; doesn't touch Vault/Consul/Keycloak)
 
@@ -15,12 +16,13 @@ REPO_ROOT    := ../..
 DEPLOY_DIR   := $(REPO_ROOT)/deploy-k8s
 KC           := kubectl --context $(PROFILE)
 
-.PHONY: up down status verify credentials bootstrap configure keycloak images deploy redeploy hop-logs help
+.PHONY: up down status test verify credentials bootstrap configure keycloak images deploy redeploy hop-logs help
 
 help:
 	@echo "make up        - full build (cluster, control plane, Keycloak, images, apps)"
 	@echo "make down      - destroy the minikube node"
 	@echo "make status    - pod status + direct-access check"
+	@echo "make test      - end-to-end access-control scenarios"
 	@echo "make redeploy  - re-apply manifests + local images only"
 	@echo "make hop-logs   - viewer ao vivo (kubectl logs --follow → http://127.0.0.1:8753/)"
 
@@ -179,7 +181,7 @@ deploy:
 	@if ! (echo >/dev/tcp/127.0.0.1/4000) >/dev/null 2>&1; then \
 	  echo "host :4000 not published on this minikube node; bridging NodePort 30083"; \
 	  docker rm -f litellm-ui-nodeport >/dev/null 2>&1 || true; \
-	  docker run -d --name litellm-ui-nodeport --restart unless-stopped -p 4000:80 alpine/socat \
+	  docker run -d --name litellm-ui-nodeport --restart unless-stopped -p 127.0.0.1:4000:80 alpine/socat \
 	    TCP-LISTEN:80,fork,reuseaddr TCP:$$(minikube -p $(PROFILE) ip):30083 >/dev/null \
 	    || echo "could not bind host :4000; LiteLLM UI at $$(minikube -p $(PROFILE) ip):30083"; \
 	fi
@@ -218,3 +220,6 @@ hop-logs:
 	-open http://127.0.0.1:8753/
 
 status: verify
+
+test:
+	python3 $(REPO_ROOT)/scripts/test_scenarios.py
