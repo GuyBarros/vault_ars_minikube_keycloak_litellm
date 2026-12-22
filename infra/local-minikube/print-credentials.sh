@@ -31,8 +31,8 @@ show keycloak_client_secret_token_exchange "keycloak client secret token-exchang
 show keycloak_client_secret_user_mcp "keycloak client secret user-mcp"
 show keycloak_client_secret_litellm "keycloak client secret litellm"
 echo
-printf '%-36s %s\n' "litellm admin UI" "http://localhost:4000/ui (Keycloak SSO or admin/admin)"
-printf '%-36s %s\n' "litellm fallback login" "http://localhost:4000/fallback/login (admin/admin)"
+printf '%-36s %s\n' "litellm admin UI" "http://localhost:4000/ui (Keycloak SSO, or admin + master key)"
+printf '%-36s %s\n' "litellm fallback login" "http://localhost:4000/fallback/login (admin + master key)"
 show litellm_master_key "litellm master key"
 show litellm_db_password "litellm db (user litellm_user)"
 echo

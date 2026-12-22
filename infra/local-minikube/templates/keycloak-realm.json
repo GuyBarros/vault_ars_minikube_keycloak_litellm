@@ -10,7 +10,8 @@
   "duplicateEmailsAllowed": false,
   "resetPasswordAllowed": false,
   "editUsernameAllowed": false,
-  "bruteForceProtected": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
   "eventsEnabled": true,
   "eventsListeners": ["jboss-logging"],
   "eventsExpiration": 604800,
@@ -546,7 +547,7 @@
         },
         {
           "type": "otp",
-          "secretData": "{\"value\":\"ZKQBUTGOXKDBTOLK\"}",
+          "secretData": "{\"value\":\"__OTP_SECRET_USER__\"}",
           "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"period\":30,\"algorithm\":\"HmacSHA1\",\"secretEncoding\":\"BASE32\"}"
         }
       ],
@@ -567,7 +568,7 @@
         },
         {
           "type": "otp",
-          "secretData": "{\"value\":\"ANMRZF24L6FUGPNW\"}",
+          "secretData": "{\"value\":\"__OTP_SECRET_WRITER__\"}",
           "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"period\":30,\"algorithm\":\"HmacSHA1\",\"secretEncoding\":\"BASE32\"}"
         }
       ],
@@ -588,7 +589,7 @@
         },
         {
           "type": "otp",
-          "secretData": "{\"value\":\"3XGBWMZ7PS4H43IH\"}",
+          "secretData": "{\"value\":\"__OTP_SECRET_ADMIN__\"}",
           "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"period\":30,\"algorithm\":\"HmacSHA1\",\"secretEncoding\":\"BASE32\"}"
         }
       ],

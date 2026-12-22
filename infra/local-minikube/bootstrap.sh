@@ -42,7 +42,9 @@ LITELLM_HOST_PORT="4000"
 # no `kubectl port-forward` needed. Only takes effect at node-creation time -
 # `minikube delete -p local-minikube-demo` first if the profile already
 # exists without these published.
-PUBLISHED_PORTS="${CONSUL_HOST_PORT}:${CONSUL_NODE_PORT},${VAULT_HOST_PORT}:${VAULT_NODE_PORT},${WEB_HOST_PORT}:${WEB_NODE_PORT},${KEYCLOAK_HOST_PORT}:${KEYCLOAK_NODE_PORT},${LITELLM_HOST_PORT}:${LITELLM_NODE_PORT}"
+# Bound to loopback: the lab's logins are public knowledge, so it must not be
+# reachable from the rest of the network.
+PUBLISHED_PORTS="127.0.0.1:${CONSUL_HOST_PORT}:${CONSUL_NODE_PORT},127.0.0.1:${VAULT_HOST_PORT}:${VAULT_NODE_PORT},127.0.0.1:${WEB_HOST_PORT}:${WEB_NODE_PORT},127.0.0.1:${KEYCLOAK_HOST_PORT}:${KEYCLOAK_NODE_PORT},127.0.0.1:${LITELLM_HOST_PORT}:${LITELLM_NODE_PORT}"
 
 for bin in minikube helm kubectl docker openssl jq envsubst uuidgen; do
   command -v "$bin" >/dev/null 2>&1 || { echo "missing required tool: $bin" >&2; exit 1; }

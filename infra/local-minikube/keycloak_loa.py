@@ -14,7 +14,8 @@ Idempotent. Run by keycloak.sh after the realm import:
 The `token-exchange` client does not get the `acr` scope: the
 keycloak-providers mapper copies the subject token's acr onto exchanged tokens.
 
-    python3 keycloak_loa.py --url http://localhost:18091 --admin-password-file generated/keycloak_admin_password
+    python3 keycloak_loa.py --url http://localhost:18091 --admin-password-file generated/keycloak_admin_password \
+        --realm-file generated/keycloak-realm.json
 """
 import argparse
 import json
@@ -118,10 +119,16 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--url", required=True, help="Keycloak base URL")
     ap.add_argument("--admin-password-file", required=True)
+    ap.add_argument("--realm-file", required=True, help="rendered realm JSON")
     args = ap.parse_args()
 
     keycloak = Keycloak(args.url, Path(args.admin_password_file).read_text().strip())
     ensure_acr_scope(keycloak)
     ensure_browser_loa_flow(keycloak)
-    keycloak.call("PUT", "", {"browserFlow": TOP})
+    # Keycloak only imports the realm file when the realm doesn't exist yet, so
+    # bring an existing realm's users (their TOTP seeds) and lockout in line.
+    realm = json.loads(Path(args.realm_file).read_text())
+    keycloak.call("POST", "/partialImport", {"ifResourceExists": "OVERWRITE", "users": realm["users"]})
+    keycloak.call("PUT", "", {"browserFlow": TOP, "bruteForceProtected": realm["bruteForceProtected"],
+                              "failureFactor": realm["failureFactor"]})
     print(f"Keycloak LoA configured: browserFlow={keycloak.call('GET', '')['browserFlow']}")

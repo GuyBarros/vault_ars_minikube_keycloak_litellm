@@ -7,6 +7,7 @@ Guia de configuração (env, Keycloak, Vault, LiteLLM): [`../../documentation/Gu
 ```bash
 make up      # cluster + control plane + local app images + deploy, then verify
 make status  # pod status + direct-access check (localhost:8080/8200/8501)
+make test    # end-to-end access-control scenarios (scripts/test_scenarios.py)
 make down    # destroy the minikube node - wipes everything
 ```
 
@@ -115,7 +116,7 @@ because Vault's database secrets engine connects to Postgres through the mesh du
 **LiteLLM identifies its callers by mesh identity, not a shared key.** The `litellm-gateway`
 `ServiceDefaults` in `mesh-timeouts.yaml` carries a `builtin/lua` Envoy extension that copies the
 verified mTLS peer's SPIFFE ID into `x-mesh-caller-spiffe` (removing any client-supplied copy first).
-`litellm-gateway/pdp_auth.py` admits only `default/ai-agent` and `default/web` on that basis;
+`litellm-gateway/pdp_auth.py` admits only `default/ai-agent` and `default/web` on that basis, each to its own routes (never the admin API);
 everything else (including `litellm-api-gateway`) falls through to LiteLLM's own auth. The header is
 only trustworthy while that extension is applied. See `../../documentation/Guia_Configuracao.md`.
 
