@@ -83,7 +83,7 @@ High-level request flow (`USER_MCP_PEP_MODE=runtime`, o `make up`):
 
 ### Step-up (LoA) gate on `create_user`
 
-**Lab (`USER_MCP_PEP_MODE=runtime`):** LiteLLM + OPA `loa2_tools` (`create_user`) deny with `step_up_required` until the caller's JWT carries `acr=2`; the web app then redirects the human through a Keycloak OTP step-up. This process does not talk to Keycloak.
+**Lab (`USER_MCP_PEP_MODE=runtime`):** LiteLLM + OPA `loa2_tools` (`create_user`, `update_user_by_email`) deny with `step_up_required` until the caller's JWT carries `acr=2`; the web app then redirects the human through a Keycloak OTP step-up. This process does not talk to Keycloak.
 
 **Both modes:** on the write path, `user-mcp` logs in to Vault's `jwt-keycloak` mount with the `user-mcp-oidc-write` role, whose `bound_claims` require `acr: "2"` — Vault independently revalidates the step-up rather than trusting the PEP alone. See [`KEYCLOAK_REALM_SETUP.md`](../KEYCLOAK_REALM_SETUP.md).
 
@@ -149,6 +149,7 @@ The service reads environment variables from the process environment and also lo
 | `USER_MCP_VAULT_ADDR` | (unset) | Vault address, e.g. `http://vault.example.internal:8200`. Required when `USER_MCP_DB_AUTH_MODE=vault`. |
 | `USER_MCP_VAULT_NAMESPACE` | (unset) | Vault Enterprise namespace. Leave empty for OSS. |
 | `USER_MCP_VAULT_VERIFY_TLS` | `true` | Verify Vault's TLS certificate. |
+| `USER_MCP_VAULT_CA_BUNDLE` | none | CA file to verify Vault with. Takes precedence over `USER_MCP_VAULT_VERIFY_TLS`. |
 | `USER_MCP_VAULT_TIMEOUT_SECONDS` | `10` | HTTP timeout for Vault calls. |
 | `USER_MCP_VAULT_JWT_PATH` | `jwt-keycloak` | Vault JWT auth mount used to revalidate a completed step-up. |
 | `USER_MCP_VAULT_JWT_READ_ROLE` | `user-mcp-oidc-read` | JWT auth role name selected when the OBO scope grants only `users.read`. |

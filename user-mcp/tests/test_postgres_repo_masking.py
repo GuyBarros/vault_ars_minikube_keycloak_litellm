@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
+import pytest
+
 from auth.context import bind_request_identity, reset_request_identity
 from errors import AppError
 from models import UserRecord
@@ -94,7 +98,7 @@ async def test_no_groups_claim_defaults_to_masked():
     assert result[0].ssn != "591-00-9242"
 
 
-async def test_transform_failure_falls_back_to_plaintext_for_that_field():
+async def test_transform_failure_hides_that_field():
     vault = FakeVaultClient(fail_on={"user-mcp-ssn"})
     repo = _make_repo(vault)
     tokens = bind_request_identity(token="tok", scope="users.read", groups=["reader"])
@@ -104,7 +108,7 @@ async def test_transform_failure_falls_back_to_plaintext_for_that_field():
         reset_request_identity(tokens)
 
     masked = result[0]
-    assert masked.ssn == "591-00-9242"  # masking failed, original preserved
+    assert masked.ssn == "********"  # masking failed, original hidden
     assert masked.phone == "MASKED(user-mcp-phone)"  # other fields still masked
 
 
@@ -119,3 +123,31 @@ async def test_missing_obo_token_skips_masking():
 
     assert result[0].ssn == "591-00-9242"
     assert vault.calls == []
+
+
+@pytest.mark.parametrize("operation", ["create", "update", "noop_update", "delete"])
+@pytest.mark.parametrize("group,expected", [("writer", "MASKED(user-mcp-ssn)"), ("admin", "591-00-9242")])
+async def test_write_results_are_masked_for_non_admins(monkeypatch, operation, group, expected):
+    repo = _make_repo(FakeVaultClient())
+
+    class FakeConnection:
+        async def fetchrow(self, *_args):
+            return _user().model_dump()
+
+    @asynccontextmanager
+    async def fake_acquire(**_kwargs):
+        yield FakeConnection()
+
+    monkeypatch.setattr(repo, "_acquire", fake_acquire)
+    email = "amelia@example.com"
+    tokens = bind_request_identity(token="tok", scope="users.write", groups=[group])
+    try:
+        result = await {
+            "create": lambda: repo.create(_user()),
+            "update": lambda: repo.update_by_email(email, _user(last_name="X")),
+            "noop_update": lambda: repo.update_by_email(email, UserRecord(email=email)),
+            "delete": lambda: repo.delete_by_email(email),
+        }[operation]()
+    finally:
+        reset_request_identity(tokens)
+    assert result.ssn == expected

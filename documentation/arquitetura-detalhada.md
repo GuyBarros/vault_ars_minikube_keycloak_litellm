@@ -113,7 +113,6 @@ Papel: valida o JWT do humano, descobre tools MCP, para cada tool pede OBO só c
 | `scoped_tool.py` | Wrapper: OBO por chamada com `_meta.required_scopes` |
 | `identity.py` | Actor token Vault + cliente do token-exchange |
 | `security.py` | Bearer inbound |
-| `tools.py` | Tool **local** `shell` (subprocess bash) — **não** passa pelo MCP PEP |
 | `config.py` | `LANGCHAIN_MODEL=openai:qwen-local`, `LITELLM_BASE_URL`, timeouts |
 
 No lab, `USER_MCP_URL=http://litellm-gateway.virtual.consul:4000/user_mcp/mcp`. Scope ALLOW/DENY é o LiteLLM+OPA; em `USER_MCP_PEP_MODE=runtime` o MCP **não** revalida scope.
@@ -125,7 +124,7 @@ Não tem imagem própria: `make deploy` monta estes arquivos num ConfigMap no co
 | Arquivo | O que faz |
 | --- | --- |
 | `config.yaml` | `model_list` (`qwen-local` → Ollama `/v1`, `gpt-5-mini`), guardrails, MCP `user_mcp` (`auth_type: none`), `custom_auth` |
-| `pdp_auth.py` | Admissão: SPIFFE `default/web` / `default/ai-agent` → `admit_mesh`; UI/SSO → fallthrough |
+| `pdp_auth.py` | Admissão: SPIFFE `default/web` (só `/v1/agent`) / `default/ai-agent` (só `/v1/chat/completions` e `/user_mcp`) → `admit_mesh`; UI/SSO → fallthrough |
 | `pdp_mcp.py` | `pre_mcp_call`: JWKS Keycloak → POST OPA → `extra_headers Authorization` |
 | `pdp_guardrail.py` | Conteúdo: POST `opa-gov-api/evaluate` se `OPA_GOV_API_URL` setado |
 | `test_pdp_auth.py` / `test_pdp_mcp.py` | Testes unitários do PEP |
@@ -213,17 +212,11 @@ Contrato também em `mcp_pep.rego` (`required_scopes`, `loa2_tools`, `disabled_t
 | --- | --- | --- | --- |
 | `list_all_users` | `users.read` | 1 | `SELECT` todos; Transform se não-admin |
 | `search_users_by_first_name` | `users.read` | 1 | `SELECT` filtrado |
-| `update_user_by_email` | `users.write` | 1 | Update silencioso |
+| `update_user_by_email` | `users.write` | **2** | UPDATE só depois do step-up OTP (`acr=2`) |
 | `create_user` | `users.write` | **2** | INSERT só depois do step-up OTP (`acr=2`) |
 | `delete_user_by_email` | `users.write` | — | **Desabilitada** (`disabled_tools`); PEP nega antes do OPA, agente não recebe a tool |
 
 Discovery: `USER_MCP_ALLOW_UNAUTH_DISCOVERY=true` deixa `tools/list` sem Bearer (canal já é mTLS).
-
-### 5.2 Tool local do agente (`ai-agent/tools.py`)
-
-| Tool | O que faz | PEP |
-| --- | --- | --- |
-| `shell` | `bash -lc` no cwd da imagem do agente | **Não** passa por `pdp_mcp`. Intentions + prompt injection (se o guardrail estiver efetivo) |
 
 ---
 

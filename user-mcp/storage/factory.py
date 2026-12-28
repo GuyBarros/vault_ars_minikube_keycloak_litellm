@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ssl
+
 from config import Settings
 from storage.base import UserRepository
 from storage.file_repo import FileUserRepository
@@ -17,7 +19,11 @@ def build_repository(settings: Settings) -> UserRepository:
             addr=settings.vault_addr,
             jwt_path=settings.vault_jwt_path,
             namespace=settings.vault_namespace or None,
-            verify_tls=settings.vault_verify_tls,
+            verify_tls=(
+                ssl.create_default_context(cafile=settings.vault_ca_bundle)
+                if settings.vault_ca_bundle
+                else settings.vault_verify_tls
+            ),
             timeout_seconds=settings.vault_request_timeout_seconds,
         )
 

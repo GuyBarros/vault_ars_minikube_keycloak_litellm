@@ -222,8 +222,6 @@ job "litellm-gateway" {
         GENERIC_ROLE_MAPPINGS_DEFAULT_ROLE  = "internal_user_viewer"
         GENERIC_ROLE_MAPPINGS_ROLES         = "{'proxy_admin': ['admin'], 'internal_user': ['writer'], 'internal_user_viewer': ['reader']}"
         PROXY_ADMIN_ID                      = "admin"
-        UI_USERNAME                         = "admin"
-        UI_PASSWORD                         = "admin"
         PEP_ACTOR_TOKEN_PATH                = "${NOMAD_SECRETS_DIR}/actor-token"
         PEP_OPA_URL                         = "http://127.0.0.1:18181"
         PEP_OPA_DECISION_PATH               = "/v1/data/mcp/pep/decision"

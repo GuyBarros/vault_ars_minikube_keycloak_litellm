@@ -1,6 +1,6 @@
 # AI Agent
 
-This service is a FastAPI-based AI agent runtime. It accepts chat messages, validates a bearer token, loads user-management tools from the LiteLLM MCP gateway (`USER_MCP_URL` → `/user_mcp/mcp`) over streamable HTTP once at startup, then — for each tool the LLM picks — exchanges the user's bearer token for an on-behalf-of (OBO) token carrying *only* the scopes that tool declares and invokes the tool **through LiteLLM**. A local `shell` tool is also available. See [`documentation/arquitetura-detalhada.md`](../documentation/arquitetura-detalhada.md).
+This service is a FastAPI-based AI agent runtime. It accepts chat messages, validates a bearer token, loads user-management tools from the LiteLLM MCP gateway (`USER_MCP_URL` → `/user_mcp/mcp`) over streamable HTTP once at startup, then — for each tool the LLM picks — exchanges the user's bearer token for an on-behalf-of (OBO) token carrying *only* the scopes that tool declares and invokes the tool **through LiteLLM**. The agent has no local tools. See [`documentation/arquitetura-detalhada.md`](../documentation/arquitetura-detalhada.md).
 
 ### Tool → scope contract (per-call OBO exchange)
 
@@ -37,7 +37,6 @@ ai-agent/
 ├── config.py              # Environment-driven settings
 ├── identity.py            # Actor token loading, OBO exchange, in-memory cache
 ├── security.py            # Bearer token extraction and lightweight JWT validation
-├── tools.py               # Local tools exposed to the agent (shell)
 ├── mcp_client.py          # Streamable-HTTP MCP client for user-mcp tool loading
 ├── models.py              # Request models
 ├── logging_utils.py       # Structured logging helpers
@@ -64,8 +63,8 @@ High-level request flow:
 1. FastAPI receives the request and assigns a request ID.
 2. The `Authorization: Bearer ...` header is validated unless bypass mode is enabled.
 3. The actor token is read from `ACTOR_TOKEN_PATH` (used as the `actor_token` in OBO exchanges, not at request entry).
-4. Each MCP tool template cached at startup is wrapped with a per-call OBO closure that captures the user's bearer token, the request ID, and the scopes that tool declares (`_meta.required_scopes`). The local `shell` tool is appended unwrapped.
-5. LangChain binds the merged tool list and runs the agent flow. Each time the LLM picks an MCP tool, the wrapper exchanges an OBO scoped to that tool only (calling `TOKEN_EXCHANGE_URL`) — unless a matching OBO is already cached. OBOs are cached per `(subject_token, role, scope-set)`.
+4. Each MCP tool template cached at startup is wrapped with a per-call OBO closure that captures the user's bearer token, the request ID, and the scopes that tool declares (`_meta.required_scopes`).
+5. LangChain binds the tool list and runs the agent flow. Each time the LLM picks an MCP tool, the wrapper exchanges an OBO scoped to that tool only (calling `TOKEN_EXCHANGE_URL`) — unless a matching OBO is already cached. OBOs are cached per `(subject_token, role, scope-set)`.
 6. The wrapper builds a transient MCP client carrying the scoped OBO and invokes the upstream tool. `insufficient_scope` (403) responses are returned to the LLM as a `ToolMessage`.
 7. The response is streamed back as `text/plain`.
 
@@ -84,11 +83,7 @@ The token lookup endpoint validates the incoming `Authorization: Bearer ...` hea
 
 ## Available tools
 
-The agent exposes a single local tool plus the tools advertised by the upstream `user-mcp` server:
-
-Local tool (defined in `tools.py`):
-
-- `shell`: executes shell commands from the application directory.
+The agent only exposes tools advertised by the upstream `user-mcp` server.
 
 Tools discovered from `user-mcp` once at startup and reused across requests (see [`user-mcp/README.md`](../user-mcp/README.md) for full schemas and the per-tool scope contract):
 

@@ -46,7 +46,7 @@ Estágios isolados: `make bootstrap`, `make configure`, `make keycloak`, `make i
 | --- | --- | --- |
 | Canal (web-app) | http://localhost:8080 | browser — **só** via Consul API Gateway (`web-api-gateway`) |
 | Keycloak (IdP) | http://localhost:8081 | browser + discovery OIDC |
-| LiteLLM admin | http://localhost:4000/ui | browser — via Consul API Gateway (`litellm-api-gateway`). SSO with the Keycloak demo logins below, or password `admin`/`admin` |
+| LiteLLM admin | http://localhost:4000/ui | browser — via Consul API Gateway (`litellm-api-gateway`). SSO with the Keycloak demo logins below, or `admin` + `generated/litellm_master_key` |
 | Hop viewer | http://127.0.0.1:8753/ | `make hop-logs` — hops / timeline / auditoria em SSE |
 | Vault | https://localhost:8200 | CLI (`curl -sk`) |
 | Consul UI | https://localhost:8501 | intentions / mesh |
@@ -56,8 +56,8 @@ Logins do realm `demo`:
 | Usuário | Senha | Grupos | O que pode |
 | --- | --- | --- | --- |
 | `user` | `user` | `reader` | `users.read` (list/search). Sem `users.write`. PII mascarado. |
-| `writer` | `writer` | `writer` | `users.read` + `users.write`. `create_user` exige step-up (LoA 2). PII mascarado. |
-| `admin` | `admin` | `admin` | leitura + escrita, PII em claro. `create_user` exige step-up (LoA 2). |
+| `writer` | `writer` | `writer` | `users.read` + `users.write`. Escrita exige step-up (LoA 2). PII mascarado. |
+| `admin` | `admin` | `admin` | leitura + escrita, PII em claro. Escrita exige step-up (LoA 2). |
 
 Admin do Keycloak (console): `admin` + senha em `infra/local-minikube/generated/keycloak_admin_password`.
 
@@ -119,7 +119,7 @@ O PEP em `litellm-gateway/pdp_mcp.py` pergunta ao opa-server (`mcp.pep`) e calcu
 - **LoA 2** — token com `acr=2` (step-up OTP já feito)
 - **Não há LoA 3** — só existe um mecanismo de elevação
 
-O switch é o set `loa2_tools` em `infra/config/opa_policies/mcp_pep.rego` (hoje só `create_user`; `delete_user_by_email` está em `disabled_tools`). Catálogo e scopes também saem desse documento. O user-mcp valida o step-up de novo, sem confiar só no header do PEP: o role Vault `user-mcp-oidc-write` só aceita login se o JWT tiver `acr: "2"` (ver §8). Para desligar o step-up em `create_user`, tire a tool de `loa2_tools` e faça `vault kv put opa-policies/bundle ...`.
+O switch é o set `loa2_tools` em `infra/config/opa_policies/mcp_pep.rego` (hoje `create_user` e `update_user_by_email`; `delete_user_by_email` está em `disabled_tools`). Catálogo e scopes também saem desse documento. O user-mcp valida o step-up de novo, sem confiar só no header do PEP: o role Vault `user-mcp-oidc-write` só aceita login se o JWT tiver `acr: "2"` (ver §8). O mapper do Keycloak (`VaultJwtCompatMapper`) também só inclui o path de escrita em `authorization_details` quando `acr >= 2`, então o Vault recusa a credencial de escrita sem step-up mesmo que a tool saia de `loa2_tools`.
 
 Credenciais Postgres dinâmicas continuam no Vault: roles `user-mcp-read-role` / `user-mcp-write-role` (TTL 1 h).
 
@@ -219,8 +219,8 @@ Valores típicos do minikube local. Secrets: deixe o `keycloak.sh` preencher.
 | `USER_BACKEND` | `postgres` | `file` ignora Vault/DB |
 | `USER_MCP_PG_URL` | `postgresql://postgres.default.svc.cluster.local:5432/users?sslmode=disable` | **sem** user/senha |
 | `USER_MCP_DB_AUTH_MODE` | `vault` | `direct` usa `USER_MCP_DB_USER` / `PASSWORD` |
-| `USER_MCP_VAULT_ADDR` | `https://vault.vault.svc:8200` | DNS in-cluster, não o ALB |
-| `USER_MCP_VAULT_VERIFY_TLS` | `false` no lab (CA self-signed) | |
+| `USER_MCP_VAULT_ADDR` | `https://vault.vault.svc.cluster.local:8200` | DNS in-cluster; tem de ser um SAN do certificado do Vault |
+| `USER_MCP_VAULT_CA_BUNDLE` | `/etc/vault-ca/ca.crt` | CA do lab (ConfigMap `vault-ca`); verifica o TLS do Vault |
 | `USER_MCP_VAULT_JWT_PATH` | `jwt-keycloak` | login que valida o step-up (`bound_claims.acr`) |
 | `USER_MCP_VAULT_JWT_READ_ROLE` | `user-mcp-oidc-read` | |
 | `USER_MCP_VAULT_JWT_WRITE_ROLE` | `user-mcp-oidc-write` | |

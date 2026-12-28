@@ -30,7 +30,6 @@ from security import (
     extract_user_identity_claims,
     validate_access_token,
 )
-from tools import TOOLS as LOCAL_TOOLS
 
 SETTINGS = load_settings()
 LOGGER = logging.getLogger("agent_api")
@@ -402,8 +401,7 @@ def create_app(
                 assurance_tracker=request.app.state.assurance_tracker,
                 tool_call_timeout_seconds=request.app.state.settings.mcp_tool_call_timeout_seconds,
             )
-            tools = list(LOCAL_TOOLS) + scoped_tools
-            runtime = _build_runtime_for_request(request.app.state.llm, tools)
+            runtime = _build_runtime_for_request(request.app.state.llm, scoped_tools)
 
         return await runtime.handle_request(
             chat_request=chat_request,

@@ -2,6 +2,9 @@
 
 FROM python:3.12-slim
 
+# Debian security fixes newer than the base image.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -14,6 +17,8 @@ COPY requirements.txt pyproject.toml README.md ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
 COPY ./*.py ./
+
+USER 10001
 
 EXPOSE 8000
 

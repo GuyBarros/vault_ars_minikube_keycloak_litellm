@@ -42,6 +42,12 @@ spec:
       containers:
         - name: ai-agent
           image: panchalravi/agentguard-ai-agent:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           imagePullPolicy: Always
           ports:
             - containerPort: 8000

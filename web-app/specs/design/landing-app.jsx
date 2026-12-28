@@ -161,7 +161,7 @@ function Chat({ messages, typing }) {
 /* ---------- Token Accordion ---------- */
 const TOKENS = [
   {
-    id: 'subject', title: 'Subject token', subtitle: 'id_token · IBM Verify',
+    id: 'subject', title: 'User token', subtitle: 'id_token · IBM Verify',
     fields: [
       ['iss',  'https://verify.ibm.com/oidc'],
       ['sub',  'alex.demo@example.com'],
@@ -172,7 +172,7 @@ const TOKENS = [
     ],
   },
   {
-    id: 'actor', title: 'Agent — actor token', subtitle: 'act.sub · delegated',
+    id: 'actor', title: 'Agent token', subtitle: 'act.sub · delegated',
     fields: [
       ['iss',     'https://verify.ibm.com/oidc'],
       ['client',  'watsonx-agent-runtime'],
@@ -182,7 +182,7 @@ const TOKENS = [
     ],
   },
   {
-    id: 'obo', title: 'Agent — OBO token', subtitle: 'on-behalf-of exchange',
+    id: 'obo', title: 'OBO token', subtitle: 'on-behalf-of exchange',
     fields: [
       ['iss',       'https://verify.ibm.com/oidc'],
       ['sub',       'alex.demo@example.com'],
@@ -201,7 +201,7 @@ function Accordion() {
       <div className="cds--eyebrow">Identity inspector</div>
       <h2 className="cds--heading-03">Token context</h2>
       <p className="cds--helper inspector__sub">
-        Inspect the subject token and the delegated agent tokens without leaving the workspace.
+        Inspect the user token and the delegated agent tokens without leaving the workspace.
       </p>
       <ul className="cds--accordion">
         {TOKENS.map(t => {
@@ -288,7 +288,7 @@ function App() {
   function reply(text) {
     const t = text.toLowerCase();
     if (t.includes('token') || t.includes('identity')) {
-      return 'Open the identity inspector on the right to see your subject token alongside the agent actor and OBO tokens.';
+      return 'Open the identity inspector on the right to see your user token alongside the agent and OBO tokens.';
     }
     if (t.includes('help')) {
       return 'I can answer questions, invoke governed tools, and trace every action back to the delegated token that authorized it.';

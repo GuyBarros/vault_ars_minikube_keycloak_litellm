@@ -51,11 +51,22 @@ LL_MASTER="$(field_or_new hashistack/litellm master_key)"
 LL_SECRET="$(field_or_new hashistack/litellm client_secret)"
 UM_SECRET="$(field_or_new hashistack/user-mcp client_secret)"
 
+otp_or_new() {
+  vault kv get -field="$1" hashistack/otp 2>/dev/null ||
+    python3 -c 'import base64, os; print(base64.b32encode(os.urandom(20)).decode(), end="")'
+}
+OTP_USER="$(otp_or_new user)"
+OTP_WRITER="$(otp_or_new writer)"
+OTP_ADMIN="$(otp_or_new admin)"
+
 # session cookie key must be at least 32 chars; hex 24 is 48.
 sed -e "s/__WEB_CLIENT_SECRET__/${WEB_SECRET}/" \
   -e "s/__TOKEN_EXCHANGE_CLIENT_SECRET__/${TX_SECRET}/" \
   -e "s/__USER_MCP_CLIENT_SECRET__/${UM_SECRET}/" \
   -e "s/__LITELLM_CLIENT_SECRET__/${LL_SECRET}/" \
+  -e "s/__OTP_SECRET_USER__/${OTP_USER}/" \
+  -e "s/__OTP_SECRET_WRITER__/${OTP_WRITER}/" \
+  -e "s/__OTP_SECRET_ADMIN__/${OTP_ADMIN}/" \
   -e "s#http://localhost:8080#${PUBLIC_WEB_URL}#g" \
   -e "s#http://localhost:4000#${PUBLIC_LITELLM_URL}#g" \
   "${ROOT}/infra/local-minikube/templates/keycloak-realm.json" > "${GEN}/keycloak-realm.json"
@@ -65,6 +76,7 @@ vault kv put hashistack/web client_secret="$WEB_SECRET" session_password="$WEB_S
 vault kv put hashistack/token-exchange obo_client_secret="$TX_SECRET"
 vault kv put hashistack/litellm master_key="$LL_MASTER" client_secret="$LL_SECRET"
 vault kv put hashistack/user-mcp client_secret="$UM_SECRET"
+vault kv put hashistack/otp user="$OTP_USER" writer="$OTP_WRITER" admin="$OTP_ADMIN"
 
 echo "=== OPA bundle ==="
 vault kv put opa-policies/bundle \

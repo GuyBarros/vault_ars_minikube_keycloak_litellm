@@ -29,6 +29,12 @@ spec:
       containers:
         - name: api
           image: panchalravi/agentguard-opa-gov-api:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           imagePullPolicy: Always
           env:
             - name: PORT

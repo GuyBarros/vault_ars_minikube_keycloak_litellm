@@ -220,7 +220,7 @@ Hops que passam pelo LiteLLM (`service-intentions.yaml`):
 | Condição | Decisão / enforce |
 | --- | --- |
 | Path público (`/health`, `/ui`, `/sso`, …) | ALLOW `admit_public` (não logado no viewer) |
-| `x-mesh-caller-spiffe` → `default/web` ou `default/ai-agent` | ALLOW `admit_mesh` |
+| `x-mesh-caller-spiffe` → `default/web` em `/v1/agent`, ou `default/ai-agent` em `/v1/chat/completions` e `/user_mcp` | ALLOW `admit_mesh` |
 | Senão | `fallthrough_litellm_auth` (SSO JWT / virtual keys / master key da UI) |
 
 O header só é confiável com a extensão Lua do `ServiceDefaults` `litellm-gateway` (`mesh-timeouts.yaml`), que apaga qualquer cópia do cliente e copia o SPIFFE do peer mTLS.
@@ -266,7 +266,7 @@ Regra do lab: `source=default/litellm-gateway`, `dest=default/user-mcp`.
 | `step_up_required` | `step_up_login` — nega; web-app redireciona para o step-up OTP do Keycloak |
 | `insufficient_scope` / `catalog` / `tool_disabled` | `deny` |
 
-`loa2_tools` = `{create_user}`; `disabled_tools` = `{delete_user_by_email}`.
+`loa2_tools` = `{create_user, update_user_by_email}`; `disabled_tools` = `{delete_user_by_email}`.
 
 O peer mTLS continua `litellm-gateway → user-mcp`.
 

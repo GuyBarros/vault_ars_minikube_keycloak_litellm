@@ -21,6 +21,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ── runtime ───────────────────────────────────────────────────────────────────
 FROM python:3.12-slim AS runtime
 
+# Debian security fixes newer than the base image.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy the dependency-only virtualenv and the application source tree.
@@ -37,6 +40,8 @@ ENV VIRTUAL_ENV=/app/.venv \
     PYTHONDONTWRITEBYTECODE=1 \
     UVICORN_HOST=0.0.0.0 \
     UVICORN_PORT=8090
+
+USER 10001
 
 EXPOSE 8090
 

@@ -45,11 +45,20 @@ def test_decide_admits_only_listed_mesh_services_on_protected_paths():
     assert decide(path="/v1/agent/query", caller="default/web") == "ALLOW"
     assert decide(path="/v1/chat/completions", caller="default/ai-agent") == "ALLOW"
     assert decide(path="/user_mcp/mcp", caller="default/ai-agent") == "ALLOW"
+    # LiteLLM's internal rewrite of the line above.
+    assert decide(path="/mcp/user_mcp", caller="default/ai-agent") == "ALLOW"
     # The browser-facing gateway must never be admitted as a service caller.
     assert decide(path="/v1/chat/completions", caller="default/litellm-api-gateway") == "DENY"
     # Same service name in another Consul namespace is a different identity.
     assert decide(path="/v1/chat/completions", caller="other/ai-agent") == "DENY"
     assert decide(path="/v1/agent/query", caller=None) == "DENY"
+
+
+def test_decide_limits_each_mesh_service_to_its_own_routes():
+    for path in ("/key/list", "/key/generate", "/user/list", "/model/new", "/v1/agent/query", "/user_mcp_other", "/mcp/other"):
+        assert decide(path=path, caller="default/ai-agent") == "DENY"
+    for path in ("/key/list", "/v1/chat/completions", "/user_mcp/mcp", "/v1/agents"):
+        assert decide(path=path, caller="default/web") == "DENY"
 
 
 def test_chat_path_is_only_the_agent_passthrough():
@@ -109,7 +118,7 @@ def test_audit_logs_the_full_spiffe_id_of_the_caller(monkeypatch, capsys):
     assert audit["PDP_Decision"] == "ALLOW"
 
 
-def test_user_api_key_auth_admits_mesh_caller_as_admin(monkeypatch):
+def test_user_api_key_auth_admits_mesh_caller_without_admin_role(monkeypatch):
     import asyncio
     import sys
     from types import ModuleType
@@ -120,7 +129,7 @@ def test_user_api_key_auth_admits_mesh_caller_as_admin(monkeypatch):
 
     fake_types = ModuleType("litellm.proxy._types")
     fake_types.UserAPIKeyAuth = FakeAuth
-    fake_types.LitellmUserRoles = SimpleNamespace(PROXY_ADMIN="proxy_admin")
+    fake_types.LitellmUserRoles = SimpleNamespace(INTERNAL_USER="internal_user")
     for name in ("litellm", "litellm.proxy"):
         monkeypatch.setitem(sys.modules, name, sys.modules.get(name) or ModuleType(name))
     monkeypatch.setitem(sys.modules, "litellm.proxy._types", fake_types)
@@ -135,7 +144,7 @@ def test_user_api_key_auth_admits_mesh_caller_as_admin(monkeypatch):
             "sk-litellm-local",
         )
     )
-    assert result.user_role == "proxy_admin"
+    assert result.user_role == "internal_user"
     assert result.api_key == "mesh:default/ai-agent"
 
 
@@ -150,7 +159,7 @@ def test_chat_from_web_verifies_subject_jwt(monkeypatch):
 
     fake_types = ModuleType("litellm.proxy._types")
     fake_types.UserAPIKeyAuth = FakeAuth
-    fake_types.LitellmUserRoles = SimpleNamespace(PROXY_ADMIN="proxy_admin")
+    fake_types.LitellmUserRoles = SimpleNamespace(INTERNAL_USER="internal_user")
     for name in ("litellm", "litellm.proxy"):
         monkeypatch.setitem(sys.modules, name, sys.modules.get(name) or ModuleType(name))
     monkeypatch.setitem(sys.modules, "litellm.proxy._types", fake_types)
@@ -225,7 +234,7 @@ def test_llm_hop_does_not_verify_subject_jwt(monkeypatch):
 
     fake_types = ModuleType("litellm.proxy._types")
     fake_types.UserAPIKeyAuth = FakeAuth
-    fake_types.LitellmUserRoles = SimpleNamespace(PROXY_ADMIN="proxy_admin")
+    fake_types.LitellmUserRoles = SimpleNamespace(INTERNAL_USER="internal_user")
     for name in ("litellm", "litellm.proxy"):
         monkeypatch.setitem(sys.modules, name, sys.modules.get(name) or ModuleType(name))
     monkeypatch.setitem(sys.modules, "litellm.proxy._types", fake_types)

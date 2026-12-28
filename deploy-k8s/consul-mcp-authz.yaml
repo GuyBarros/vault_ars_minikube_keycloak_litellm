@@ -64,6 +64,12 @@ spec:
       containers:
         - name: consul-mcp-authz
           image: panchalravi/consul-mcp-authz:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: api
               containerPort: 8080

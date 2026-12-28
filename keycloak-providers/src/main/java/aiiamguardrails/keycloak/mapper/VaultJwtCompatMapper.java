@@ -54,6 +54,8 @@ import com.fasterxml.jackson.databind.JsonNode;
  *   <li>PAR/auth-request client-session note {@code client_request_param_authorization_details}</li>
  *   <li>synthesized {@code vault:path_access} entries from {@code users.read}/{@code users.write} scopes</li>
  * </ol>
+ * The synthesized write entry needs a subject token with {@code acr} &gt;= 2, so
+ * Vault refuses write credentials to a token issued without a step-up.
  */
 public class VaultJwtCompatMapper extends AbstractOIDCProtocolMapper implements OIDCAccessTokenMapper {
 
@@ -66,6 +68,7 @@ public class VaultJwtCompatMapper extends AbstractOIDCProtocolMapper implements 
     private static final String TOKEN_EXCHANGE_GRANT = "urn:ietf:params:oauth:grant-type:token-exchange";
     private static final String PAR_NOTE = "client_request_param_authorization_details";
     private static final String RAR_TYPE = "vault:path_access";
+    private static final int STEP_UP_LOA = 2;
     private static final String READ_PATH = "database/creds/user-mcp-read-role";
     private static final String WRITE_PATH = "database/creds/user-mcp-write-role";
     private static final String TRANSFORM_PATH = "transform/encode/user-mcp-transform";
@@ -110,9 +113,12 @@ public class VaultJwtCompatMapper extends AbstractOIDCProtocolMapper implements 
             token.subject(userSession.getUser().getId());
         }
 
+        JsonNode subject = subjectTokenPayload(session);
+        String acr = subject == null ? null : text(subject, "acr");
+
         List<Map<String, Object>> details = firstRarFromRequest(session, clientSessionCtx);
         if (details == null) {
-            details = synthesizeFromScopes(clientSessionCtx);
+            details = synthesizeFromScopes(clientSessionCtx, isSteppedUp(acr));
         }
         if (details != null && !details.isEmpty()) {
             token.setOtherClaims(AUTH_DETAILS_CLAIM, details);
@@ -121,8 +127,6 @@ public class VaultJwtCompatMapper extends AbstractOIDCProtocolMapper implements 
         if (act != null && !act.isEmpty()) {
             token.setOtherClaims(ACT_CLAIM, act);
         }
-        JsonNode subject = subjectTokenPayload(session);
-        String acr = subject == null ? null : text(subject, "acr");
         if (acr != null) {
             token.setAcr(acr);
             JsonNode iat = subject.get("iat");
@@ -280,7 +284,15 @@ public class VaultJwtCompatMapper extends AbstractOIDCProtocolMapper implements 
         return null;
     }
 
-    private static List<Map<String, Object>> synthesizeFromScopes(ClientSessionContext ctx) {
+    private static boolean isSteppedUp(String acr) {
+        try {
+            return acr != null && Integer.parseInt(acr) >= STEP_UP_LOA;
+        } catch (NumberFormatException ignored) {
+            return false;
+        }
+    }
+
+    private static List<Map<String, Object>> synthesizeFromScopes(ClientSessionContext ctx, boolean steppedUp) {
         if (ctx == null) {
             return null;
         }
@@ -295,7 +307,9 @@ public class VaultJwtCompatMapper extends AbstractOIDCProtocolMapper implements 
                 details.add(pathAccess(READ_PATH, List.of("read")));
                 needsTransform = true;
             } else if ("users.write".equals(part)) {
-                details.add(pathAccess(WRITE_PATH, List.of("read")));
+                if (steppedUp) {
+                    details.add(pathAccess(WRITE_PATH, List.of("read")));
+                }
                 needsTransform = true;
             }
         }
