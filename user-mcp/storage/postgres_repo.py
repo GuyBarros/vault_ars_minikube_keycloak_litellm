@@ -54,11 +54,11 @@ _DDL = (
 _SCOPE_WRITE = "users.write"
 _SCOPE_READ = "users.read"
 
-# Vault Transform role/transformations set up in keycloak.sh. users.write is
-# writer+admin per token-exchange's SCOPE_REQUIREMENTS, so create/update/delete
-# never need masking - only the two read tools do.
+# Vault Transform role/transformations set up in keycloak.sh. Every
+# tool's result is masked for non-admins, writes included (writer is not admin).
 _ADMIN_GROUP = "admin"
 _VAULT_TRANSFORM_ROLE = "user-mcp-transform"
+_UNMASKABLE = "********"
 _PII_TRANSFORMATIONS = {
     "ssn": "user-mcp-ssn",
     "credit_card_number": "user-mcp-credit-card",
@@ -348,10 +348,9 @@ class PostgresUserRepository(UserRepository):
         except the admin group, via Vault Transform's one-way masking
         transformation (see keycloak.sh's user-mcp-transform role).
 
-        Best-effort: a masking failure logs a warning and leaves that field
-        as returned by Postgres rather than failing the whole read - this is
-        a defense-in-depth display control, not the primary authorization
-        boundary, so a Vault hiccup shouldn't turn into a hard 500.
+        Fails closed per field: Vault rejects a value that doesn't match its
+        transformation's template, and may be unavailable. Such a field is
+        replaced with a fixed placeholder, never returned as stored.
         """
         if _ADMIN_GROUP in (current_obo_groups.get(None) or []):
             return users
@@ -373,6 +372,7 @@ class PostgresUserRepository(UserRepository):
                         obo_token, _VAULT_TRANSFORM_ROLE, transformation, value
                     )
                 except AppError as exc:
+                    updates[field] = _UNMASKABLE
                     log_event(
                         LOGGER,
                         "vault_transform_encode_failed",
@@ -401,7 +401,7 @@ class PostgresUserRepository(UserRepository):
                 "invalid_request",
                 f"User already exists for email: {user.email}",
             ) from exc
-        return UserRecord.model_validate(_row_to_dict(row))
+        return await self._masked_row(row)
 
     async def delete_by_email(self, email: str) -> UserRecord:
         async with self._acquire(write=True, action="delete_user_by_email") as conn:
@@ -411,7 +411,7 @@ class PostgresUserRepository(UserRepository):
             )
         if row is None:
             raise AppError(404, "invalid_request", f"User not found for email: {email}")
-        return UserRecord.model_validate(_row_to_dict(row))
+        return await self._masked_row(row)
 
     async def update_by_email(self, email: str, user: UserRecord) -> UserRecord:
         # Partial update: only touch columns the caller actually provided
@@ -435,7 +435,7 @@ class PostgresUserRepository(UserRepository):
                 )
             if row is None:
                 raise AppError(404, "invalid_request", f"User not found for email: {email}")
-            return UserRecord.model_validate(_row_to_dict(row))
+            return await self._masked_row(row)
 
         sql = (
             f"UPDATE users SET {', '.join(set_clauses)} "
@@ -453,7 +453,10 @@ class PostgresUserRepository(UserRepository):
             ) from exc
         if row is None:
             raise AppError(404, "invalid_request", f"User not found for email: {email}")
-        return UserRecord.model_validate(_row_to_dict(row))
+        return await self._masked_row(row)
+
+    async def _masked_row(self, row: asyncpg.Record) -> UserRecord:
+        return (await self._mask_pii([UserRecord.model_validate(_row_to_dict(row))]))[0]
 
 
 def _user_to_params(user: UserRecord) -> tuple[Any, ...]:

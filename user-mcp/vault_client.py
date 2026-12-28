@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import ssl
 from dataclasses import dataclass
 
 import httpx
@@ -35,7 +36,7 @@ class VaultClient:
         addr: str,
         jwt_path: str,
         namespace: str | None = None,
-        verify_tls: bool = True,
+        verify_tls: bool | ssl.SSLContext = True,
         timeout_seconds: float = 10.0,
     ):
         if not addr:

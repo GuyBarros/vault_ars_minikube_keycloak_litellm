@@ -4,7 +4,8 @@ Public health/UI/SSO routes are admitted without credentials. Service
 callers are identified by the mesh, not a shared secret: the inbound Envoy
 (builtin/lua extension on litellm-gateway's ServiceDefaults, see
 infra/local-minikube/mesh-timeouts.yaml) copies the verified mTLS peer's
-SPIFFE ID into x-mesh-caller-spiffe, and only ADMITTED_SERVICES are admitted.
+SPIFFE ID into x-mesh-caller-spiffe, and only ADMITTED_SERVICES are admitted,
+each to its own routes.
 Everything else — admin-UI SSO JWTs, virtual keys, anything arriving through
 litellm-api-gateway — falls through to LiteLLM's default auth.
 
@@ -47,8 +48,14 @@ PUBLIC_PATH_PREFIXES = (
 
 CALLER_HEADER = "x-mesh-caller-spiffe"
 
-# "<consul namespace>/<service>" of the workloads allowed to call as the gateway.
-ADMITTED_SERVICES = frozenset({"default/ai-agent", "default/web"})
+# "<consul namespace>/<service>" of the workloads admitted by mesh identity, and
+# the only routes each may use that way. Anything else (LiteLLM's admin API
+# included) needs a LiteLLM credential like any other caller. LiteLLM rewrites
+# /user_mcp/mcp to /mcp/user_mcp before it calls this hook, so both are listed.
+ADMITTED_SERVICES = {
+    "default/ai-agent": ("/v1/chat/completions", "/user_mcp", "/mcp/user_mcp"),
+    "default/web": ("/v1/agent",),
+}
 
 # Consul SPIFFE IDs end .../ns/<namespace>/dc/<datacenter>/svc/<service>
 # (Enterprise adds a leading /ap/<partition>).
@@ -157,10 +164,15 @@ def strip_bearer(value: str | None) -> str:
     return raw
 
 
+def is_admitted(path: str, caller: str | None) -> bool:
+    routes = ADMITTED_SERVICES.get(caller or "", ())
+    return any(path == route or path.startswith(route + "/") for route in routes)
+
+
 def decide(*, path: str, caller: str | None) -> str:
     if is_public_path(path):
         return "ALLOW"
-    if caller in ADMITTED_SERVICES:
+    if is_admitted(path, caller):
         return "ALLOW"
     return "DENY"
 
@@ -217,7 +229,7 @@ async def _default_user_api_key_auth(request: Any, api_key: str) -> Any:
     saved = proxy_server.user_custom_auth
     proxy_server.user_custom_auth = None
     try:
-        return await default_auth(request, _ensure_bearer_prefix(api_key))
+        return await default_auth(request, _ensure_bearer_prefix(api_key or ""))
     finally:
         proxy_server.user_custom_auth = saved
 
@@ -230,7 +242,7 @@ def _allowed_auth(caller: str | None, *, public: bool) -> Any:
     return UserAPIKeyAuth(
         api_key=f"mesh:{caller}",
         user_id="litellm-gateway",
-        user_role=LitellmUserRoles.PROXY_ADMIN,
+        user_role=LitellmUserRoles.INTERNAL_USER,
     )
 
 
@@ -264,17 +276,17 @@ async def user_api_key_auth(request: Any, api_key: str) -> Any:
                 ),
                 "enforce": (
                     "admit_mesh"
-                    if decision == "ALLOW" and caller in ADMITTED_SERVICES
+                    if is_admitted(path, caller)
                     else "admit_public"
                     if decision == "ALLOW" and public
                     else "fallthrough_litellm_auth"
                 ),
                 "reason": (
                     "admitted-service"
-                    if caller in ADMITTED_SERVICES
+                    if is_admitted(path, caller)
                     else "public-path"
                     if public
-                    else "not-in-admitted-services"
+                    else "route-not-admitted-for-caller"
                 ),
             }
         )

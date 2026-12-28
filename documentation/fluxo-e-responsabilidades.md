@@ -73,7 +73,7 @@ ai-agent → web → browser
 | Admissão no AI Gateway | `pdp_auth.py` | SPIFFE em `{default/web, default/ai-agent}` | header `x-mesh-caller-spiffe` (Lua em `mesh-timeouts.yaml`) |
 | Catálogo MCP (qual tool) | `pdp_mcp.py` `pre_mcp_call` | `mcp.pep` + Vault KV `opa-policies/mcp-authz/catalog` | `infra/config/opa_policies/mcp_pep.rego` |
 | Scope da tool | idem | `required_scopes` no Rego | `users.read` / `users.write` |
-| LoA (step-up) | PEP nega até `acr=2`; Vault valida de novo no login `jwt-keycloak` | `loa2_tools` = `create_user`; `disabled_tools` = `delete_user_by_email` | Keycloak step-up OTP |
+| LoA (step-up) | PEP nega até `acr=2`; Vault valida de novo no login `jwt-keycloak` | `loa2_tools` = `create_user`, `update_user_by_email`; `disabled_tools` = `delete_user_by_email` | Keycloak step-up OTP |
 | Credencial Postgres | user-mcp pede; Vault recusa se ACL falhar | OAuth Resource Server + policies da entity | `database/creds/user-mcp-{read,write}-role` |
 | Máscara PII | user-mcp chama Transform | role `user-mcp-transform`; skip se `groups` contém `admin` | Vault Transform |
 | Prompt injection | guardrail LiteLLM (lab: código ON, efetivo só com OPA no ar) | bundle `opa-policies/bundle` via `opa-gov-api` | Lua no `ai-agent` **não** é aplicado pelo `make deploy` |

@@ -23,6 +23,9 @@ export function ChatWorkspace({ username }: Props) {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [agentTokensRefreshKey, setAgentTokensRefreshKey] = useState(0);
+  // Bumped as each message is sent, so the inspector shows the agent token
+  // before the OBO token (which waits for agentTokensRefreshKey).
+  const [agentTokenKey, setAgentTokenKey] = useState(0);
   // Set when the agent's last tool call needed LoA 2; `text` is the message to retry afterwards.
   const [stepUp, setStepUp] = useState<{ text: string; verifying: boolean } | null>(null);
   // Level-2 window: when it lapses (epoch seconds) and how long a window is. Enforced by the
@@ -51,6 +54,7 @@ export function ChatWorkspace({ username }: Props) {
     setInput('');
     setPending({ role: 'agent', text: '', isTyping: true });
     setSending(true);
+    setAgentTokenKey((n) => n + 1);
 
     const ac = new AbortController();
     abortRef.current = ac;
@@ -230,7 +234,7 @@ export function ChatWorkspace({ username }: Props) {
             disabled={sending}
           />
         </div>
-        <TokenInspector refreshKey={agentTokensRefreshKey} />
+        <TokenInspector agentKey={agentTokenKey} refreshKey={agentTokensRefreshKey} />
       </div>
     </div>
   );

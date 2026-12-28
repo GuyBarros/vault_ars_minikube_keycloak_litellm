@@ -84,6 +84,8 @@ class Settings(BaseSettings):
         alias="USER_MCP_VAULT_DB_WRITE_PATH",
     )
     vault_verify_tls: bool = Field(default=True, alias="USER_MCP_VAULT_VERIFY_TLS")
+    # CA file to verify Vault with; takes precedence over vault_verify_tls.
+    vault_ca_bundle: str = Field(default="", alias="USER_MCP_VAULT_CA_BUNDLE")
     vault_request_timeout_seconds: float = Field(
         default=10.0, alias="USER_MCP_VAULT_TIMEOUT_SECONDS"
     )

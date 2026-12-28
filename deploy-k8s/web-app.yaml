@@ -24,6 +24,12 @@ spec:
       containers:
         - name: web
           image: panchalravi/agentguard-web-app:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

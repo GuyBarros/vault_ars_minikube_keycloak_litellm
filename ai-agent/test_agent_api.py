@@ -15,7 +15,6 @@ os.environ.setdefault("LANGCHAIN_MODEL", "openai:gpt-5-mini")
 import agent_api
 import identity
 import agent_runtime
-import tools
 from agent_runtime import SYSTEM_PROMPT, AgentRuntime
 from errors import AppError
 from identity import OboTokenService
@@ -854,7 +853,7 @@ def test_non_shell_tool_call_is_executed_through_runtime_registry(monkeypatch):
     )
 
 
-def test_shell_tool_result_is_logged(monkeypatch, caplog):
+def test_tool_result_is_logged(monkeypatch, caplog):
     client = TestClient(agent_api.app)
     access_token = _jwt_with_expiry(300)
     agent_api.app.state.agent_runtime = AgentRuntime(
@@ -863,9 +862,9 @@ def test_shell_tool_result_is_logged(monkeypatch, caplog):
                 FakeAssistantResponse(
                     tool_calls=[
                         {
-                            "id": "call_shell_1",
-                            "name": "shell",
-                            "args": {"command": "ls -l agent_runtime.py"},
+                            "id": "call_list_1",
+                            "name": "list_all_users",
+                            "args": {},
                         }
                     ]
                 ),
@@ -880,17 +879,15 @@ def test_shell_tool_result_is_logged(monkeypatch, caplog):
         "perform_token_exchange",
         lambda subject_token, actor_token, request_id, scope: (_jwt_with_expiry(600), time.time() + 600),
     )
-    fake_shell = FakeTool(
-        "exit_code: 0\nstdout:\n-rw-r--r-- agent_runtime.py\nstderr:\n"
-    )
-    fake_shell.name = "shell"
-    agent_api.app.state.agent_runtime.tool_registry["shell"] = fake_shell
+    fake_list = FakeTool("[]")
+    fake_list.name = "list_all_users"
+    agent_api.app.state.agent_runtime.tool_registry["list_all_users"] = fake_list
 
     with caplog.at_level(logging.DEBUG, logger="agent_api"):
         response = client.post(
             "/v1/agent/query",
             headers={"Authorization": f"Bearer {access_token}"},
-            json={"messages": [{"role": "user", "content": "show me the file details"}]},
+            json={"messages": [{"role": "user", "content": "list all users"}]},
         )
 
     assert response.status_code == 200
@@ -903,10 +900,8 @@ def test_shell_tool_result_is_logged(monkeypatch, caplog):
     assert tool_result_logs
     assert tool_result_logs[-1]["level"] == "DEBUG"
     assert "message" not in tool_result_logs[-1]
-    assert tool_result_logs[-1]["tool_name"] == "shell"
-    assert tool_result_logs[-1]["exit_code"] == 0
-    assert tool_result_logs[-1]["stdout_length"] > 0
-    assert tool_result_logs[-1]["stderr_length"] == 0
+    assert tool_result_logs[-1]["tool_name"] == "list_all_users"
+    assert tool_result_logs[-1]["tool_output_length"] == 2
     assert tool_result_logs[-1]["request_id"]
     assert tool_result_logs[-1]["http_method"] == "POST"
     assert tool_result_logs[-1]["client_ip"] == "testclient"

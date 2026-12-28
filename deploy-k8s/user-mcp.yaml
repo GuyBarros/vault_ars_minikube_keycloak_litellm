@@ -27,6 +27,12 @@ spec:
       containers:
         - name: user-mcp
           image: panchalravi/agentguard-user-mcp:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           imagePullPolicy: Always
           ports:
             - containerPort: 8090
@@ -34,6 +40,9 @@ spec:
             - name: user-mcp-env
               mountPath: /app/.env
               subPath: .env
+              readOnly: true
+            - name: vault-ca
+              mountPath: /etc/vault-ca
               readOnly: true
           resources:
             limits:
@@ -46,6 +55,9 @@ spec:
         - name: user-mcp-env
           secret:
             secretName: user-mcp-env
+        - name: vault-ca
+          configMap:
+            name: vault-ca
 ---
 apiVersion: v1
 kind: Service

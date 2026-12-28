@@ -94,11 +94,8 @@ spec:
               value: "{'proxy_admin': ['admin'], 'internal_user': ['writer'], 'internal_user_viewer': ['reader']}"
             - name: PROXY_ADMIN_ID
               value: "admin"
-            # Password form on /ui/login (SSO is the Keycloak button).
-            - name: UI_USERNAME
-              value: "admin"
-            - name: UI_PASSWORD
-              value: "admin"
+            # No UI_PASSWORD: the password form on /ui/login then takes the master
+            # key (generated/litellm_master_key). SSO is the Keycloak button.
             - name: PEP_ACTOR_TOKEN_PATH
               value: /vault/secrets/actor-token
           envFrom:

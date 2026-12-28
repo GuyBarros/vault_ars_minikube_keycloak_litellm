@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronRightIcon } from '@/components/icons';
 import { TokenClaims } from '@/components/inspector/token-claims';
 import { decodeJwtPayload } from '@/lib/jwt-decode';
@@ -30,10 +30,11 @@ const LOA_LABELS: Record<number, string> = {
 };
 
 interface Props {
+  agentKey: number;
   refreshKey: number;
 }
 
-export function TokenInspector({ refreshKey }: Props) {
+export function TokenInspector({ agentKey, refreshKey }: Props) {
   const [openId, setOpenId] = useState<TokenId | null>('subject');
   const [subject, setSubject] = useState<SubjectData | null>(null);
   const [subjectError, setSubjectError] = useState<string | null>(null);
@@ -54,7 +55,7 @@ export function TokenInspector({ refreshKey }: Props) {
           setSubjectError(null);
         }
       } catch (err) {
-        if (!cancelled) setSubjectError(`Failed to load subject token: ${String(err)}`);
+        if (!cancelled) setSubjectError(`Failed to load user token: ${String(err)}`);
       }
     }
     load();
@@ -63,35 +64,43 @@ export function TokenInspector({ refreshKey }: Props) {
     };
   }, []);
 
+  // Two fetches per message: `agentKey` bumps when the message is sent, and
+  // shows only the agent token; `refreshKey` bumps once the tool response
+  // starts, and adds the OBO token. Only the latest request's result is kept,
+  // so a slow send-time fetch can't wipe the OBO token shown after it.
+  const agentTokensSeq = useRef(0);
+
+  async function loadAgentTokens(withObo: boolean) {
+    const seq = ++agentTokensSeq.current;
+    try {
+      const res = await fetch('/api/agent/tokens');
+      if (!res.ok) {
+        let detail = '';
+        try {
+          const data = await res.json();
+          detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data);
+        } catch {
+          detail = await res.text().catch(() => '');
+        }
+        throw new Error(`status ${res.status}: ${detail || 'agent tokens unavailable'}`);
+      }
+      const data = (await res.json()) as AgentTokenData;
+      if (seq !== agentTokensSeq.current) return;
+      setAgentTokens(withObo ? data : { ...data, obo_token: null });
+      setAgentTokensError(null);
+    } catch (err) {
+      if (seq === agentTokensSeq.current) setAgentTokensError(String(err));
+    }
+  }
+
+  useEffect(() => {
+    if (agentKey === 0) return;
+    void loadAgentTokens(false);
+  }, [agentKey]);
+
   useEffect(() => {
     if (refreshKey === 0) return;
-    let cancelled = false;
-    async function load() {
-      try {
-        const res = await fetch('/api/agent/tokens');
-        if (!res.ok) {
-          let detail = '';
-          try {
-            const data = await res.json();
-            detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data);
-          } catch {
-            detail = await res.text().catch(() => '');
-          }
-          throw new Error(`status ${res.status}: ${detail || 'agent tokens unavailable'}`);
-        }
-        const data = (await res.json()) as AgentTokenData;
-        if (!cancelled) {
-          setAgentTokens(data);
-          setAgentTokensError(null);
-        }
-      } catch (err) {
-        if (!cancelled) setAgentTokensError(String(err));
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
+    void loadAgentTokens(true);
   }, [refreshKey]);
 
   useEffect(() => {
@@ -158,7 +167,7 @@ export function TokenInspector({ refreshKey }: Props) {
   }> = [
     {
       id: 'subject',
-      title: 'Subject token',
+      title: 'User token',
       subtitle: 'OAuth 2.0 JWT Access Token',
       body: subjectError ? (
         <p className="inspector__error">{subjectError}</p>
@@ -168,7 +177,7 @@ export function TokenInspector({ refreshKey }: Props) {
     },
     {
       id: 'actor',
-      title: 'Agent — actor token',
+      title: 'Agent token',
       subtitle: 'act.sub · delegated',
       body: agentTokensError ? (
         <p className="inspector__error">{agentTokensError}</p>
@@ -178,7 +187,7 @@ export function TokenInspector({ refreshKey }: Props) {
     },
     {
       id: 'obo',
-      title: 'Agent — OBO token',
+      title: 'OBO token',
       subtitle: 'on-behalf-of exchange',
       body: agentTokensError ? (
         <p className="inspector__error">{agentTokensError}</p>
@@ -211,7 +220,7 @@ export function TokenInspector({ refreshKey }: Props) {
       <div className="eyebrow">Identity inspector</div>
       <h2 className="inspector__title">Token context</h2>
       <p className="inspector__sub">
-        Inspect the subject token and the delegated agent tokens without leaving the workspace.
+        Inspect the user token and the delegated agent tokens without leaving the workspace.
       </p>
       <ul className="inspector__list">
         {items.map((t) => {

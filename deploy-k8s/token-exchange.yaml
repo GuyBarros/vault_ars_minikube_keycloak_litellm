@@ -19,6 +19,12 @@ spec:
       containers:
         - name: token-exchange
           image: panchalravi/agentguard-token-exchange:latest
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 8080
           volumeMounts:

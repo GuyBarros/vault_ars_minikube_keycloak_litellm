@@ -18,12 +18,12 @@
 #     -t panchalravi/consul-mcp-authz:latest --push .
 
 # ── UI builder ───────────────────────────────────────────────────────────
-FROM node:20-bookworm-slim AS ui-deps
+FROM node:22-bookworm-slim AS ui-deps
 WORKDIR /ui
 COPY ui/package.json ui/package-lock.json* ./
 RUN npm ci --no-audit --no-fund
 
-FROM node:20-bookworm-slim AS ui-builder
+FROM node:22-bookworm-slim AS ui-builder
 WORKDIR /ui
 COPY --from=ui-deps /ui/node_modules ./node_modules
 COPY ui/ ./
@@ -46,13 +46,17 @@ FROM openpolicyagent/opa:latest AS opa
 
 # ── Runtime ──────────────────────────────────────────────────────────────
 FROM python:3.12-slim AS runtime
+
+# Debian security fixes newer than the base image.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
-# Copy the Node 20 binary out of node:20-bookworm-slim. Both base images
+# Copy the Node 22 binary out of node:22-bookworm-slim. Both base images
 # are Debian Bookworm so glibc / libstdc++ are ABI-compatible. We don't
 # need npm at runtime — Next.js's standalone output ships a self-contained
 # server.js with its own minimal node_modules.
-COPY --from=node:20-bookworm-slim /usr/local/bin/node /usr/local/bin/node
+COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 
 # Install supervisord into the Python venv we'll inherit from api-builder.
 COPY --from=api-builder /app/.venv /app/.venv
@@ -89,6 +93,8 @@ ENV PYTHONUNBUFFERED=1 \
     MCP_AUTHZ_API_OPA_BIN=/usr/local/bin/opa \
     MCP_AUTHZ_API_POLICY_DIR=/app/policy \
     MCP_AUTHZ_UI_API_URL=http://127.0.0.1:8080
+
+USER 10001
 
 EXPOSE 8080 8502
 

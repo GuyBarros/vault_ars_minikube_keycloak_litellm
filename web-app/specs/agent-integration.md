@@ -77,11 +77,11 @@ Otherwise content is returned unchanged.
 
 ## Token panel (`/api/agent/tokens`)
 
-Returns `{actor_token: string, obo_token: string}`. The upstream payload is unwrapped recursively: it can be the direct shape, nested under `data | result | response | payload | body`, or a stringified-JSON wrapping any of the above. Missing tokens are coerced to `""`.
+Returns `{actor_token: string, obo_token: string | null}`. The upstream payload is unwrapped recursively: it can be the direct shape, nested under `data | result | response | payload | body`, or a stringified-JSON wrapping any of the above. A missing actor token is coerced to `""`; a missing OBO token is kept as `null` (no exchange yet), which the inspector shows as "Not available".
 
-After each successful chat send, the React `TokenInspector` increments a refresh key and re-fetches `/api/agent/tokens`. JWT payloads are decoded **client-side** (no signature verification — these are display-only) via `decodeJwtPayload()` in `lib/jwt-decode.ts`.
+The React `TokenInspector` fetches `/api/agent/tokens` twice per chat send. The first fetch runs when the message is sent and shows only the **Agent token** (`actor_token`); the **OBO token** is ignored and shows "Not available". The second runs when the first response chunk arrives (or on completion/error if none does), and that is when the OBO token appears. Only the latest fetch's result is applied. Before the first send, both show "Send a message to populate this token." JWT payloads are decoded **client-side** (no signature verification — these are display-only) via `decodeJwtPayload()` in `lib/jwt-decode.ts`.
 
-The Subject token comes from `/api/auth/claims` (the verified id_token claims, stored in the session cookie at login time). It loads on inspector mount and does not refresh per send.
+The User token comes from `/api/auth/claims` (the verified id_token claims, stored in the session cookie at login time). It loads on inspector mount and does not refresh per send.
 
 ## Error contract (server → browser)
 

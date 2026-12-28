@@ -30,6 +30,7 @@ required_scopes := {
 # step-up login (password + OTP). `loa` is the token's acr as the PEP read it.
 loa2_tools := {
 	"create_user",
+	"update_user_by_email",
 }
 
 disabled_tools := {

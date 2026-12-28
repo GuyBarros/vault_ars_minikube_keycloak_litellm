@@ -40,7 +40,7 @@ REQUIRED_SCOPES = {
     "create_user": ("users.write",),
     "update_user_by_email": ("users.write",),
 }
-LOA2_TOOLS = frozenset({"create_user"})
+LOA2_TOOLS = frozenset({"create_user", "update_user_by_email"})
 # The agent must never reach delete, even with users.write and a step-up.
 DISABLED_TOOLS = frozenset({"delete_user_by_email"})
 PDP_PACKAGE = "mcp.pep"
@@ -48,7 +48,7 @@ PDP_PATH = "/v1/data/mcp/pep/decision"
 PDP_POLICY = (
     "mcp.pep.decision: catalog allow-list (data.rules[source][dest].allow) "
     "+ required_scopes[tool] subset of JWT scope "
-    "+ loa2_tools={create_user} need acr>=2; delete_user_by_email denied in pdp_mcp"
+    "+ loa2_tools={create_user,update_user_by_email} need acr>=2; delete_user_by_email denied in pdp_mcp"
 )
 
 try:
